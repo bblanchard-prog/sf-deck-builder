@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+.env.local
+*.egg-info/
+dist/
+.DS_Store
+# Large reference files — not needed by the running app
+SF_Corporate_Template_2026.pptx
+# Keep brand_assets/ committed — that's how assets persist on Streamlit Cloud
+# Do NOT ignore brand_assets/
