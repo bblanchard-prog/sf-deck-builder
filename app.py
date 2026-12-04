@@ -14,27 +14,27 @@ from asset_manager import asset_summary, get_logo, list_assets, save_uploaded_as
 
 
 def _get_api_key() -> str:
-    """Return API key: Streamlit secrets → env var → devbar helper → empty."""
-    # 1. Streamlit secrets
+    """Return API key: devbar helper → env var → secrets (non-empty only)."""
+    import subprocess
+    # 1. Salesforce devbar helper — fresh token every call
     try:
-        k = st.secrets.get("ANTHROPIC_API_KEY", "")
-        if k:
-            return k
-    except Exception:
-        pass
-    # 2. Env var
-    k = os.environ.get("ANTHROPIC_API_KEY", "")
-    if k:
-        return k
-    # 3. Salesforce devbar apiKeyHelper
-    try:
-        import subprocess
         result = subprocess.run(
             ["/Applications/devbar.app/Contents/MacOS/devbar", "auth", "claude"],
             capture_output=True, text=True, timeout=5,
         )
         k = result.stdout.strip()
-        if k:
+        if k and not k.startswith("sk-ant-..."):
+            return k
+    except Exception:
+        pass
+    # 2. Env var
+    k = os.environ.get("ANTHROPIC_API_KEY", "")
+    if k and not k.startswith("sk-ant-..."):
+        return k
+    # 3. Streamlit secrets (skip placeholder values)
+    try:
+        k = st.secrets.get("ANTHROPIC_API_KEY", "")
+        if k and not k.startswith("sk-ant-..."):
             return k
     except Exception:
         pass
@@ -53,180 +53,58 @@ st.set_page_config(
 st.markdown("""
 <style>
 /* ── Base ── */
-html, body, [data-testid="stAppViewContainer"] {
-    background: #EAF5FE !important;
-}
-.main .block-container {
-    padding: 0 !important;
-    max-width: 100% !important;
-}
+.main .block-container { padding: 0 2rem 3rem !important; max-width: 860px !important; }
 
 /* ── Sidebar ── */
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #001E5B 0%, #022AC0 100%) !important;
-    border-right: 1px solid #022AC0;
+    background: linear-gradient(175deg, #001E5B 0%, #022AC0 100%) !important;
 }
-[data-testid="stSidebar"] * { color: #FFFFFF !important; }
-[data-testid="stSidebar"] h2 { color: #00B3FF !important; font-size: 1.1rem !important; }
-[data-testid="stSidebar"] h3 { color: #90D0FE !important; font-size: 0.85rem !important; letter-spacing: 0.08em; text-transform: uppercase; }
-[data-testid="stSidebar"] label { color: #CFE9FE !important; font-size: 0.82rem !important; font-weight: 600 !important; }
-[data-testid="stSidebar"] .stSelectbox > div > div,
-[data-testid="stSidebar"] .stTextInput > div > div > input {
-    background: rgba(255,255,255,0.1) !important;
-    border: 1px solid rgba(255,255,255,0.2) !important;
-    color: #FFFFFF !important;
-    border-radius: 6px !important;
-}
-[data-testid="stSidebar"] .stRadio label { font-size: 0.82rem !important; }
-[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,0.15) !important; }
-[data-testid="stSidebar"] [data-testid="stSlider"] div[data-baseweb="slider"] div {
-    background: #066AFE !important;
-}
+[data-testid="stSidebar"] * { color: #fff !important; }
+[data-testid="stSidebar"] h2 { color: #00B3FF !important; font-size: 1rem !important; margin-bottom: 0 !important; }
+[data-testid="stSidebar"] h3 { color: #90D0FE !important; font-size: 0.72rem !important; letter-spacing: 0.1em; text-transform: uppercase; margin: 1rem 0 0.25rem !important; }
+[data-testid="stSidebar"] label { color: #CFE9FE !important; font-size: 0.8rem !important; }
+[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,0.12) !important; margin: 0.6rem 0 !important; }
 
-/* ── Tabs ── */
-[data-testid="stTabs"] [data-baseweb="tab-list"] {
-    background: transparent !important;
-    border-bottom: 2px solid #90D0FE !important;
-    padding: 0 2rem;
-    gap: 0;
-}
-[data-testid="stTabs"] [data-baseweb="tab"] {
-    background: transparent !important;
-    color: #59575C !important;
-    font-weight: 600 !important;
-    font-size: 0.9rem !important;
-    padding: 0.75rem 1.5rem !important;
-    border-bottom: 3px solid transparent !important;
-    margin-bottom: -2px !important;
-}
-[data-testid="stTabs"] [aria-selected="true"] {
-    color: #001E5B !important;
-    border-bottom: 3px solid #066AFE !important;
-    background: transparent !important;
-}
-[data-testid="stTabs"] [data-baseweb="tab-panel"] {
-    background: transparent !important;
-    padding: 0 !important;
-}
-
-/* ── Buttons ── */
+/* ── Primary button — the only heavily styled element ── */
 .stButton > button[kind="primary"] {
     background: linear-gradient(135deg, #066AFE 0%, #022AC0 100%) !important;
-    color: #FFFFFF !important;
-    border: none !important;
-    font-weight: 700 !important;
-    font-size: 1rem !important;
-    border-radius: 8px !important;
-    padding: 0.65rem 2rem !important;
-    box-shadow: 0 4px 14px rgba(6,106,254,0.35) !important;
-    transition: all 0.2s ease !important;
+    color: #fff !important; border: none !important;
+    font-weight: 700 !important; font-size: 0.95rem !important;
+    border-radius: 8px !important; padding: 0.6rem 2.2rem !important;
+    box-shadow: 0 3px 12px rgba(6,106,254,0.4) !important;
     letter-spacing: 0.01em !important;
 }
 .stButton > button[kind="primary"]:hover {
     background: linear-gradient(135deg, #022AC0 0%, #001E5B 100%) !important;
-    box-shadow: 0 6px 20px rgba(6,106,254,0.5) !important;
+    box-shadow: 0 5px 18px rgba(6,106,254,0.55) !important;
     transform: translateY(-1px) !important;
 }
 .stDownloadButton > button {
     background: linear-gradient(135deg, #066AFE 0%, #022AC0 100%) !important;
-    color: #FFFFFF !important;
-    border: none !important;
-    font-weight: 700 !important;
-    font-size: 1rem !important;
-    border-radius: 8px !important;
-    padding: 0.65rem 2rem !important;
-    box-shadow: 0 4px 14px rgba(6,106,254,0.35) !important;
-    width: 100%;
+    color: #fff !important; border: none !important; font-weight: 700 !important;
+    border-radius: 8px !important; padding: 0.6rem 2.2rem !important;
+    box-shadow: 0 3px 12px rgba(6,106,254,0.4) !important;
 }
 
-/* ── File uploader ── */
-[data-testid="stFileUploader"] {
-    background: #FFFFFF !important;
-    border: 2px dashed #90D0FE !important;
-    border-radius: 12px !important;
-    padding: 0.5rem !important;
-    transition: border-color 0.2s;
-}
-[data-testid="stFileUploader"]:hover {
-    border-color: #066AFE !important;
-}
-[data-testid="stFileUploader"] label { color: #001E5B !important; font-weight: 600 !important; }
-
-/* ── Text area ── */
-.stTextArea textarea {
-    background: #FFFFFF !important;
-    border: 1.5px solid #90D0FE !important;
-    border-radius: 10px !important;
-    color: #001E5B !important;
-    font-size: 0.9rem !important;
-    transition: border-color 0.2s;
-}
-.stTextArea textarea:focus {
-    border-color: #066AFE !important;
-    box-shadow: 0 0 0 3px rgba(6,106,254,0.12) !important;
-}
-.stTextArea label { color: #001E5B !important; font-weight: 600 !important; }
-
-/* ── Expander (slide preview cards) ── */
-[data-testid="stExpander"] {
-    background: #FFFFFF !important;
-    border: 1px solid #EAF5FE !important;
-    border-radius: 10px !important;
-    box-shadow: 0 1px 6px rgba(0,30,91,0.06) !important;
-    margin-bottom: 0.5rem !important;
-    overflow: hidden;
-}
-[data-testid="stExpander"] summary {
-    background: #FFFFFF !important;
-    color: #001E5B !important;
-    font-weight: 600 !important;
-    font-size: 0.88rem !important;
-    padding: 0.75rem 1rem !important;
-    border-radius: 10px !important;
-}
-[data-testid="stExpander"] summary:hover {
-    background: #EAF5FE !important;
-}
-
-/* ── Success / info ── */
-[data-testid="stAlert"] { border-radius: 10px !important; }
-
-/* ── Custom components ── */
-.stat-value { font-size: 2.2rem; font-weight: 700; color: #001E5B; line-height: 1.1; }
-.stat-label { font-size: 0.95rem; font-weight: 600; color: #000; margin-top: 0.25rem; }
-.stat-detail { font-size: 0.8rem; color: #59575C; margin-top: 0.15rem; }
+/* ── Slide preview cards ── */
+.stat-value { font-size: 2rem; font-weight: 700; color: #001E5B; line-height: 1.1; }
+.stat-label { font-size: 0.9rem; font-weight: 600; color: #000; margin-top: 0.2rem; }
+.stat-detail { font-size: 0.78rem; color: #59575C; margin-top: 0.1rem; }
 .stat-card {
     background: #EAF5FE; border-radius: 8px;
-    padding: 1rem 0.75rem; text-align: center;
-    border-top: 4px solid #066AFE;
+    padding: 0.9rem 0.6rem; text-align: center;
+    border-top: 3px solid #066AFE;
 }
-.chip-ok {
-    display: inline-block; background: #d4edda; color: #155724;
-    border-radius: 12px; padding: 2px 10px; font-size: 0.82rem;
-    font-weight: 600; margin-right: 6px;
-}
-.chip-warn {
-    display: inline-block; background: #fff3cd; color: #856404;
-    border-radius: 12px; padding: 2px 10px; font-size: 0.82rem;
-    font-weight: 600; margin-right: 6px;
-}
-.icon-badge {
-    display: inline-block; background: #EAF5FE; color: #066AFE;
-    border-radius: 10px; padding: 1px 8px; font-size: 0.78rem;
-    font-weight: 600; margin-left: 6px; vertical-align: middle;
-}
-.slide-type-badge {
-    display: inline-block;
-    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
-    text-transform: uppercase; padding: 2px 8px; border-radius: 4px;
-    margin-right: 6px; vertical-align: middle;
-}
-.badge-title        { background: #001E5B; color: #fff; }
-.badge-content      { background: #EAF5FE; color: #001E5B; }
-.badge-stats        { background: #066AFE; color: #fff; }
-.badge-two_column   { background: #022AC0; color: #fff; }
-.badge-section_divider { background: #00B3FF; color: #fff; }
-.badge-quote        { background: #90D0FE; color: #001E5B; }
+.chip-ok { display:inline-block; background:#d4edda; color:#155724; border-radius:10px; padding:1px 9px; font-size:0.78rem; font-weight:600; margin-right:5px; }
+.chip-warn { display:inline-block; background:#fff3cd; color:#856404; border-radius:10px; padding:1px 9px; font-size:0.78rem; font-weight:600; margin-right:5px; }
+.icon-badge { display:inline-block; background:#EAF5FE; color:#066AFE; border-radius:8px; padding:1px 7px; font-size:0.74rem; font-weight:600; margin-left:5px; vertical-align:middle; }
+.slide-type-badge { display:inline-block; font-size:0.68rem; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; padding:2px 7px; border-radius:4px; margin-right:5px; vertical-align:middle; }
+.badge-title            { background:#001E5B; color:#fff; }
+.badge-content          { background:#EAF5FE; color:#001E5B; }
+.badge-stats            { background:#066AFE; color:#fff; }
+.badge-two_column       { background:#022AC0; color:#fff; }
+.badge-section_divider  { background:#00B3FF; color:#fff; }
+.badge-quote            { background:#90D0FE; color:#001E5B; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -355,36 +233,21 @@ with tab1:
     # ── Hero banner ───────────────────────────────────────────────────────────
     st.markdown("""
     <div style="
-        background: linear-gradient(135deg, #001E5B 0%, #022AC0 45%, #066AFE 80%, #00B3FF 100%);
-        padding: 2.5rem 2.5rem 2rem;
-        margin: 0 0 0 0;
+        background: linear-gradient(135deg, #001E5B 0%, #022AC0 50%, #066AFE 85%, #00B3FF 100%);
+        border-radius: 14px;
+        padding: 1.6rem 2rem 1.4rem;
+        margin-bottom: 1.5rem;
     ">
-        <div style="display:flex; align-items:center; gap: 0.75rem; margin-bottom: 0.5rem;">
-            <span style="font-size:1.8rem;">⚡</span>
-            <span style="
-                font-size: 1.75rem; font-weight: 800;
-                color: #FFFFFF; letter-spacing: -0.02em; line-height: 1;
-            ">Salesforce Deck Builder</span>
+        <div style="font-size:1.5rem; font-weight:800; color:#fff; letter-spacing:-0.02em; margin-bottom:0.3rem;">
+            ⚡ Salesforce Deck Builder
         </div>
-        <p style="
-            color: #90D0FE; font-size: 1rem; margin: 0;
-            font-weight: 400; max-width: 560px;
-        ">Drop in a transcript, notes, PDF, or PPTX — Claude structures it into
-        a fully editable, Salesforce-branded PowerPoint in seconds.</p>
+        <div style="color:#90D0FE; font-size:0.88rem;">
+            Drop in a transcript, notes, PDF, or PPTX — get a fully editable branded deck in seconds.
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # ── Input card ────────────────────────────────────────────────────────────
-    st.markdown("""
-    <div style="
-        background: #FFFFFF;
-        border-radius: 0 0 16px 16px;
-        padding: 2rem 2.5rem 1.5rem;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 24px rgba(0,30,91,0.08);
-    ">
-    """, unsafe_allow_html=True)
-
+    # ── Input section ─────────────────────────────────────────────────────────
     col_file, col_logo = st.columns([3, 1])
     with col_file:
         input_file = st.file_uploader(
@@ -421,8 +284,6 @@ with tab1:
     )
 
     final_content = extracted_content if extracted_content else text_content
-
-    st.markdown("</div>", unsafe_allow_html=True)
 
     # ── Generate button ───────────────────────────────────────────────────────
     col_btn, col_space = st.columns([1, 3])
@@ -503,19 +364,12 @@ with tab1:
             "quote":           ("badge-quote",           "Quote"),
         }
 
-        st.markdown(f"""
-        <div style="
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 1rem 0 0.5rem;
-            border-top: 2px solid #EAF5FE;
-            margin-top: 0.5rem;
-        ">
-            <div>
-                <span style="font-size:1.1rem; font-weight:800; color:#001E5B;">{customer_name}</span>
-                <span style="color:#59575C; font-size:0.9rem; margin-left:0.5rem;">— {len(slides)} slides · {saved_theme}</span>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            f"<p style='margin:1rem 0 0.4rem; font-size:0.82rem; color:#59575C;'>"
+            f"<strong style='color:#001E5B;'>{customer_name}</strong> · "
+            f"{len(slides)} slides · {saved_theme}</p>",
+            unsafe_allow_html=True,
+        )
 
         for i, slide in enumerate(slides):
             slide_type = slide.get("type", "content")
@@ -593,15 +447,13 @@ with tab1:
 
 with tab2:
     st.markdown("""
-    <div style="
-        background: linear-gradient(135deg, #001E5B 0%, #022AC0 60%, #066AFE 100%);
-        padding: 2rem 2.5rem 1.5rem; margin-bottom: 1.5rem;
-    ">
-        <span style="font-size:1.3rem; font-weight:800; color:#FFFFFF;">🗂 Asset Library</span>
-        <p style="color:#90D0FE; font-size:0.9rem; margin:0.4rem 0 0;">
-        Files committed to <code style="color:#EAF5FE;">brand_assets/</code> persist on Streamlit Cloud.
-        Session uploads are lost on restart — commit to git for permanent storage.
-        </p>
+    <div style="background:linear-gradient(135deg,#001E5B 0%,#022AC0 60%,#066AFE 100%);
+        border-radius:14px; padding:1.4rem 1.8rem; margin-bottom:1.5rem;">
+        <div style="font-size:1.1rem; font-weight:800; color:#fff;">🗂 Asset Library</div>
+        <div style="color:#90D0FE; font-size:0.82rem; margin-top:0.2rem;">
+        Committed files in <code style="color:#EAF5FE;">brand_assets/</code> persist on Streamlit Cloud.
+        Session uploads are temporary.
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
