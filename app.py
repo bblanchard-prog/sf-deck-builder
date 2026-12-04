@@ -139,11 +139,17 @@ def extract_content_from_file(uploaded_file) -> Optional[str]:
 with st.sidebar:
     st.markdown("## ⚡ Deck Builder")
 
-    env_key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if env_key:
-        api_key = env_key
+    # API key: Streamlit secrets → env var → manual entry
+    _secret_key = ""
+    try:
+        _secret_key = st.secrets.get("ANTHROPIC_API_KEY", "")
+    except Exception:
+        pass
+    auto_key = _secret_key or os.environ.get("ANTHROPIC_API_KEY", "")
+    if auto_key:
+        api_key = auto_key
         st.markdown(
-            "<span style='color:#04E1CB;font-size:0.85rem;'>API key loaded from environment ✓</span>",
+            "<span style='color:#04E1CB;font-size:0.85rem;'>API key loaded ✓</span>",
             unsafe_allow_html=True,
         )
     else:
@@ -151,7 +157,7 @@ with st.sidebar:
             "Anthropic API Key",
             type="password",
             placeholder="sk-ant-...",
-            help="Set ANTHROPIC_API_KEY env var to skip this field.",
+            help="Set ANTHROPIC_API_KEY in Streamlit secrets or as an env var.",
         )
 
     st.divider()
@@ -185,6 +191,16 @@ with st.sidebar:
         ],
     )
     max_slides = st.slider("Max Slides", min_value=5, max_value=15, value=8, step=1)
+
+    export_format = st.radio(
+        "Export For",
+        options=["PowerPoint", "Google Slides"],
+        help=(
+            "PowerPoint: full gradients, richest look.\n"
+            "Google Slides: solid color backgrounds — imports cleanly with no flattening."
+        ),
+    )
+    compat_mode = export_format == "Google Slides"
 
     st.divider()
 
@@ -280,6 +296,7 @@ with tab1:
                 )
                 st.session_state["slide_data"] = slide_data
                 st.session_state["theme"] = theme
+                st.session_state["compat_mode"] = compat_mode
             except Exception as e:
                 st.error(f"Claude returned an error: {e}")
                 st.stop()
@@ -366,7 +383,8 @@ with tab1:
         with st.spinner("Building your PowerPoint..."):
             try:
                 logo_bytes = logo_file.read() if logo_file is not None else None
-                pptx_bytes = build_deck(slide_data, logo_bytes, saved_theme)
+                saved_compat = st.session_state.get("compat_mode", False)
+                pptx_bytes = build_deck(slide_data, logo_bytes, saved_theme, compat_mode=saved_compat)
                 st.session_state["pptx_bytes"] = pptx_bytes
             except Exception as e:
                 st.error(f"Deck build failed: {e}")

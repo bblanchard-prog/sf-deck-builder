@@ -9,3 +9,5 @@ dist/
 SF_Corporate_Template_2026.pptx
 # Keep brand_assets/ committed — that's how assets persist on Streamlit Cloud
 # Do NOT ignore brand_assets/
+
+.streamlit/secrets.toml

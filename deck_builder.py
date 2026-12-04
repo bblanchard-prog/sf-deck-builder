@@ -526,12 +526,26 @@ def build_deck(
     slide_data: dict,
     logo_bytes: Optional[bytes],
     theme: str,
+    compat_mode: bool = False,
 ) -> bytes:
+    """Build a branded .pptx.
+
+    compat_mode=True strips gradients to solid fills so Google Slides imports
+    cleanly without flattening or misrendering the gradient backgrounds.
+    Every text box, icon, and shape remains a fully editable native object
+    in both modes — nothing is ever rendered as a locked screenshot.
+    """
     prs = Presentation()
     prs.slide_width  = W
     prs.slide_height = H
 
     t = dict(THEMES.get(theme, THEMES["Classic Navy"]))  # shallow copy so we can mutate
+
+    # In Google Slides compat mode, replace gradient keys with solid-color fallbacks
+    # so the deck imports with clean, editable shapes instead of flattened gradients.
+    if compat_mode:
+        t["cover_gradient"]   = None   # falls through to cover_bg solid fill
+        t["divider_gradient"] = None   # falls through to divider_bg solid fill
 
     # Pre-load the saved logo for this theme (white vs. color), used when no session logo uploaded
     if not logo_bytes:
