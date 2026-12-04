@@ -172,8 +172,16 @@ def structure_content(
     audience: str,
     max_slides: int,
     api_key: str,
+    on_chunk=None,   # optional callback(str) called with each streamed token
 ) -> dict:
-    client = anthropic.Anthropic(api_key=api_key)
+    import os
+    base_url = os.environ.get("ANTHROPIC_BASE_URL")
+    # Use the env-specified sonnet model if available, otherwise fall back
+    model = os.environ.get("ANTHROPIC_DEFAULT_SONNET_MODEL", "claude-sonnet-4-5")
+    client = anthropic.Anthropic(
+        api_key=api_key,
+        **({"base_url": base_url} if base_url else {}),
+    )
 
     system = SYSTEM_TEMPLATE.format(
         deck_type=deck_type,
@@ -183,31 +191,24 @@ def structure_content(
         max_slides=max_slides,
     )
 
+    accumulated = []
     with client.messages.stream(
-        model="claude-opus-5-5",
-        max_tokens=16000,
+        model=model,
+        max_tokens=8000,
         system=system,
         messages=[{"role": "user", "content": f"Convert this content into slides:\n\n{content}"}],
     ) as stream:
-        response = stream.get_final_message()
+        for text in stream.text_stream:
+            accumulated.append(text)
+            if on_chunk:
+                on_chunk(text)
 
-    # With adaptive thinking enabled by default, find the text block
-    text_content = None
-    for block in response.content:
-        if block.type == "text":
-            text_content = block.text
-            break
-
-    if not text_content:
-        raise ValueError("Claude returned no text content.")
-
-    text_content = text_content.strip()
+    text_content = "".join(accumulated).strip()
     text_content = re.sub(r"^```(?:json)?\s*\n?", "", text_content)
     text_content = re.sub(r"\n?```\s*$", "", text_content)
 
     data = json.loads(text_content)
 
-    # Validate required fields
     if "slides" not in data or not data["slides"]:
         raise ValueError("Claude returned no slides.")
 
