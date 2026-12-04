@@ -97,8 +97,12 @@ Valid product_icon values: "Agentforce", "Sales Cloud", "Service Cloud", "Market
 "Commerce Cloud", "Platform", "Data Cloud", "MuleSoft", "Slack", "Tableau", "Field Service",
 "Financial Services", "Healthcare", "Life Sciences", "Manufacturing", "Automotive",
 "Communications", "Media", "Energy & Utilities", "Retail", "Education", "Nonprofit",
-"Public Sector", "Government", "Industries", "Contact Center", "Net Zero", "Sustainability",
-"Customer Success", "Trust", "Equality", "Innovation".
+"Public Sector", "Government", "Industries", "Contact Center", "Net Zero", "Sustainability", "Customer Success",
+"Trust", "Equality", "Innovation", "Experience Cloud", "Hyperforce",
+"Shield", "Security Center", "Sales Enablement", "Loyalty Management",
+"Consumer Goods", "Customer 360", "Customer Identity", "Segments",
+"Workflow Automation", "Admin", "Apex", "Authenticator", "CMS",
+"Channels", "Employee Services", "Platform Builder", "Agent Fabric".
 Omit product_icon if the slide covers multiple products or no specific product.
 
 GENERAL RULES:
